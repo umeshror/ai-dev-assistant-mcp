@@ -1,0 +1,81 @@
+# Enterprise Security and Reliability Policies
+
+POLICY-SEC-001: Mandatory Authentication
+-----------------------------------------
+All API endpoints interacting with production data or internal microservices MUST enforce authentication using the 'get_current_active_user' dependency. Use of static API keys in query parameters is strictly prohibited. Production APIs must not expose unauthorized paths.
+
+POLICY-SEC-002: Network Segregation and Public Exposure
+--------------------------------------------------------
+Internal production resources (SQL databases, NoSQL stores, S3/BLOB storage, internal APIs) MUST NOT be accessible via the public internet. Use of 0.0.0.0/0 as a binding address or security group rule is prohibited. Network communication should be limited to approved VPC subnets.
+
+POLICY-SEC-003: Cryptographically Secure Secret Management
+------------------------------------------------------------
+Hardcoding any form of sensitive credential (API keys, database passwords, private keys, SSH keys, JWT secrets) in source code or configuration files is a Tier-0 violation. All secrets must be dynamically retrieved from an approved provider like AWS Secrets Manager or HashiCorp Vault.
+
+POLICY-SEC-004: PII and Sensitive Data Logging
+-----------------------------------------------
+Application logs must be sanitized before ingestion. Logging of Protected Health Information (PHI), Personally Identifiable Information (PII), raw passwords, full credit card numbers, or authorization tokens is strictly forbidden. Use masking or hashing for diagnostic IDs.
+
+POLICY-SEC-005: Input Validation and SQL Injection
+---------------------------------------------------
+All user-provided data must be validated against a strict Pydantic schema before processing. Raw string interpolation (f-strings, +.format) for database queries is prohibited. Only used parameterized queries or approved ORM patterns.
+
+POLICY-SEC-006: Container Security and Image Scanning
+------------------------------------------------------
+All production Docker images must be built from approved base images and pass a vulnerability scan with zero 'Critical' or 'High' alerts. Images must be signed before deployment to production registries.
+
+POLICY-SEC-007: Third-Party Dependency Management
+--------------------------------------------------
+All project dependencies must be pinned to exact versions in 'requirements.txt' or 'package.json'. Automated dependency scanning must be enabled for all repositories to detect and block packages with known CVEs.
+
+POLICY-REL-001: Timeout and Retry Strategies
+---------------------------------------------
+All external API calls and database transactions MUST implement a deterministic timeout (max 5s for synchronous calls). For transient failure handling, use exponential backoff with jitter. Static retry counts should not exceed 3 attempts without monitoring alerts.
+
+POLICY-REL-002: Failure Isolation and Circuit Breakers
+-------------------------------------------------------
+High-traffic dependencies must be wrapped in a circuit breaker pattern to prevent cascading failures. If a dependency exceeds a 10% error rate over a 1-minute window, the circuit should open to protect system stability.
+
+POLICY-REL-003: Resource Quotas and Limits
+-------------------------------------------
+All containerized applications (Docker/K8s) must have explicit CPU and memory request/limit definitions. Applications without resource bounds will be blocked from production deployment.
+
+POLICY-REL-004: Multi-Region High Availability
+-----------------------------------------------
+Critical Tier-1 services must be deployed across at least two independent regions. In the event of a regional failure, the system must be capable of failing over with a Recovery Time Objective (RTO) of less than 15 minutes.
+
+POLICY-REL-005: Automated Backup and Restoration
+-------------------------------------------------
+All persistent data stores (SQL/NoSQL) must have automated daily backups with a retention period of at least 30 days. Restoration procedures must be tested quarterly to ensure data integrity and RPO compliance.
+
+POLICY-OBS-001: Standardized Logging and Tracing
+-------------------------------------------------
+All services must implement structured JSON logging. Every incoming request must be assigned a unique 'X-Trace-ID' that is propagated to downstream services to enable end-to-end distributed tracing.
+
+POLICY-OBS-002: Core Health and Liveness Checks
+------------------------------------------------
+Every microservice must expose '/health/liveness' and '/health/readiness' endpoints. The readiness check must verify connectivity to all critical downstream dependencies (databases, caches, peer services).
+
+POLICY-OBS-003: Golden Signal Metrics
+--------------------------------------
+All production services must export the four golden signals: Latency, Traffic, Errors, and Saturation. Dashboards and alerts must be configured for any service exceeding defined SLO thresholds.
+
+POLICY-INF-001: Least Privilege and IAM
+----------------------------------------
+Service accounts and IAM roles must follow the principle of least privilege. Granting 'AdministratorAccess' or '*' permissions to an application role is prohibited. Use condition keys and resource-specific policies.
+
+POLICY-INF-002: Encryption at Rest and In-Transit
+--------------------------------------------------
+All production data must be encrypted at rest using industry-standard algorithms (AES-256). All network communication must use TLS 1.2 or higher. Plaintext HTTP or unencrypted database connections are forbidden.
+
+POLICY-INF-003: Infrastructure as Code (IaC)
+---------------------------------------------
+No production infrastructure may be created or modified manually via the console. All resources must be managed via Terraform or CloudFormation. Changes must be peer-reviewed and applied via CI/CD pipelines.
+
+POLICY-PROC-001: Peer Review and Code Quality
+----------------------------------------------
+All production code changes must be peer-reviewed and approved by at least two senior engineers. Master/Main branches must be protected and require passing CI checks (linting, tests, security scans) before merging.
+
+POLICY-PROC-002: Production Deployment Windows
+-----------------------------------------------
+Production deployments are restricted during high-risk periods (e.g., weekends, holidays, or major marketing events) unless an emergency "hotfix" exception is granted by the SRE team.
